@@ -2987,7 +2987,12 @@
       }
 
       // Single-Agent Specialist Execution
-      const isFollowUp = conv.messages.length > 2 && classification.agent.id === 'general' && userText.split(' ').length <= 10;
+      const followUpPattern = /^(and\\b|also\\b|but\\b|so\\b|then\\b|why\\b|how\\b|what about\\b|what do you mean\\b|explain (that|this|it)\\b|give (me )?(an )?example\\b|continue\\b|go on\\b|make (it|this|that)\\b|can you (also|explain|show|clarify)\\b|does (it|that|this)\\b|is (it|that|this)\\b)/i;
+      const hasPriorAssistant = conv.messages.slice(0, -1).some(message => message.role === 'assistant' && (message.rawText || '').trim());
+      const isFollowUp = hasPriorAssistant && (
+        (classification.agent.id === 'general' && userText.split(/\\s+/).length <= 18) ||
+        followUpPattern.test(userText.trim())
+      );
       const chosenAgent = state.routingMode === 'manual'
         ? SPECIALIST_AGENTS[state.manualAgentId]
         : (isFollowUp ? SPECIALIST_AGENTS[conv.agentId] : classification.agent);
@@ -3037,7 +3042,7 @@
         contents,
         systemInstruction: {
           parts: [{
-            text: `${chosenAgent.systemInstruction} Maintain natural multi-turn conversational continuity with prior messages in the thread. Format your response cleanly with Markdown.`
+            text: `${chosenAgent.systemInstruction} You are participating in a natural, multi-turn conversation. Answer the user's exact request directly, use the entire supplied conversation history to understand follow-ups, and do not repeat the question or restart the explanation. Avoid rigid templates and unnecessary headings. Use a natural conversational tone and only use Markdown structure when it genuinely helps readability. Match the level of detail the user asks for.`
           }]
         },
         generationConfig: {
